@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>University Admission Search</title>
+
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f0f2f5;
+            margin: 0;
+            padding: 40px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: auto;
+        }
+
+        h1 {
+            text-align: center;
+            color: #1a1a1a;
+            margin-bottom: 30px;
+        }
+
+        .search-bar {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+
+        input[type="text"] {
+            flex: 1;
+            padding: 15px;
+            font-size: 18px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+        }
+
+        button {
+            padding: 15px 25px;
+            font-size: 18px;
+            background: #0066cc;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #005bb5;
+        }
+
+        .card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .school-title {
+            font-size: 20px;
+            font-weight: bold;
+            color: #333;
+            margin: 0;
+        }
+
+        .more-btn {
+            background: #e4e6eb;
+            color: #050505;
+            font-size: 14px;
+            padding: 8px 15px;
+        }
+
+        .more-btn:hover {
+            background: #d8dadf;
+        }
+
+        .details-container {
+            display: none;
+            margin-top: 20px;
+        }
+
+        .method-title {
+            color: #0066cc;
+            margin-top: 25px;
+            margin-bottom: 10px;
+        }
+
+        .details-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 25px;
+        }
+
+        .details-table th,
+        .details-table td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: left;
+        }
+
+        .details-table th {
+            background: #f8f9fa;
+        }
+
+        .score-highlight {
+            font-weight: bold;
+            color: #d93025;
+        }
+
+        .empty-message {
+            text-align: center;
+            color: #666;
+            font-size: 18px;
+            margin-top: 20px;
+        }
+
+        .loading {
+            text-align: center;
+            font-size: 18px;
+        }
+
+        .method-filter {
+            margin-bottom: 20px;
+        }
+
+        .method-filter select {
+            margin-left: 10px;
+            padding: 8px;
+            border-radius: 6px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+
+    <h1>🏛️ University Admission Search</h1>
+
+    <div class="search-bar">
+        <input
+            type="text"
+            id="searchInput"
+            placeholder="Search university name or code..."
+            onkeyup="if(event.key === 'Enter') executeSearch()"
+        >
+
+        <button onclick="executeSearch()">
+            Search
+        </button>
+    </div>
+
+    <div id="resultsContainer"></div>
+
+</div>
+
+<script>
+
+async function executeSearch() {
+
+    const query =
+        document.getElementById("searchInput").value.trim();
+
+    const container =
+        document.getElementById("resultsContainer");
+
+    if (!query) {
+        container.innerHTML =
+            '<p class="empty-message">Enter a search term.</p>';
+        return;
+    }
+
+    container.innerHTML =
+        '<p class="loading">Searching...</p>';
+
+    try {
+
+        const response =
+            await fetch(`/api/search?q=${encodeURIComponent(query)}`);
+
+        const data =
+            await response.json();
+
+        if (!data.results || data.results.length === 0) {
+
+            container.innerHTML =
+                '<p class="empty-message">No universities found.</p>';
+
+            return;
+        }
+
+        container.innerHTML = "";
+
+        data.results.forEach(school => {
+
+            container.innerHTML += `
+                <div class="card">
+
+                    <div class="card-header">
+
+                        <p class="school-title">
+                            [${school.school_code}]
+                            ${school.school_name}
+                        </p>
+
+                        <button
+                            class="more-btn"
+                            onclick="loadDetails('${school.id}')"
+                        >
+                            View Details ▼
+                        </button>
+
+                    </div>
+
+                    <div
+                        class="details-container"
+                        id="details-${school.id}"
+                        data-loaded="false"
+                    >
+                    </div>
+
+                </div>
+            `;
+        });
+
+    } catch(error) {
+
+        console.error(error);
+
+        container.innerHTML =
+            '<p class="empty-message">Search failed.</p>';
+    }
+}
+
+
+async function loadDetails(id) {
+
+    const details =
+        document.getElementById(`details-${id}`);
+
+    if (details.dataset.loaded === "true") {
+
+        details.style.display =
+            details.style.display === "none"
+                ? "block"
+                : "none";
+
+        return;
+    }
+
+    details.style.display = "block";
+
+    details.innerHTML =
+        "<p class='loading'>Loading details...</p>";
+
+    try {
+
+        const response =
+            await fetch(`/api/university/${id}`);
+
+        const data =
+            await response.json();
+
+        let html = "";
+
+        html += `
+            <div class="method-filter">
+                <label>
+                    <strong>Filter Method:</strong>
+                </label>
+
+                <select
+                    onchange="filterMethod('${id}', this.value)"
+                >
+                    <option value="all">
+                        All Methods
+                    </option>
+        `;
+
+        data.methods.forEach((method, index) => {
+
+            html += `
+                <option value="${index}">
+                    ${method.method}
+                </option>
+            `;
+        });
+
+        html += `
+                </select>
+            </div>
+        `;
+
+        data.methods.forEach((method, index) => {
+
+            let rows = "";
+
+            method.majors.forEach(major => {
+
+                rows += `
+                    <tr>
+                        <td>${major.major || ""}</td>
+                        <td>${major.combinations || ""}</td>
+                        <td class="score-highlight">
+                            ${major.score || ""}
+                        </td>
+                    </tr>
+                `;
+            });
+
+            html += `
+                <div
+                    class="method-block"
+                    id="method-${id}-${index}"
+                >
+
+                    <h3 class="method-title">
+                        ${method.method}
+                    </h3>
+
+                    <table class="details-table">
+
+                        <thead>
+                            <tr>
+                                <th>Major</th>
+                                <th>Combinations</th>
+                                <th>Score</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            ${rows}
+                        </tbody>
+
+                    </table>
+
+                </div>
+            `;
+        });
+
+        details.innerHTML = html;
+        details.dataset.loaded = "true";
+
+    }
+    catch(error) {
+
+        console.error(error);
+
+        details.innerHTML =
+            "<p class='empty-message'>Failed to load details.</p>";
+    }
+}
+
+
+function filterMethod(schoolId, selectedMethod) {
+
+    const methodBlocks =
+        document.querySelectorAll(
+            `[id^="method-${schoolId}-"]`
+        );
+
+    methodBlocks.forEach(block => {
+        block.style.display = "none";
+    });
+
+    if (selectedMethod === "all") {
+
+        methodBlocks.forEach(block => {
+            block.style.display = "block";
+        });
+
+        return;
+    }
+
+    const target =
+        document.getElementById(
+            `method-${schoolId}-${selectedMethod}`
+        );
+
+    if (target) {
+        target.style.display = "block";
+    }
+}
+
+</script>
+
+</body>
+</html>
